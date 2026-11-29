@@ -50,6 +50,26 @@ Connect an MCP client to `http://localhost:8080/mcp` with header
 Costs are the values measured live against the upstream provider
 on 2026-10-12.
 
+## Kumpay AEO web app
+
+Screenshots from the Kumpay AEO web app:
+
+**Dashboard**
+
+![Kumpay AEO dashboard](docs/screenshots/dashboard.jpg)
+
+**Keyword research**
+
+![Kumpay AEO keyword research](docs/screenshots/keyword-research.jpg)
+
+**Backlink analysis**
+
+![Kumpay AEO backlink analysis](docs/screenshots/backlink-analysis.jpg)
+
+**Tracking**
+
+![Kumpay AEO tracking](docs/screenshots/tracking.jpg)
+
 ## Buyer key management
 
 ```bash
