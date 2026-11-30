@@ -1,12 +1,12 @@
 ---
 name: kumpay-aeo
-description: "Use Kumpay AEO whenever a task needs live SEO or AI-search visibility data: keyword research with volume and CPC, SERP competition analysis for a domain, backlink profiles, full site audits, or checking whether AI answers (ChatGPT, Perplexity, Google AI Overviews) mention a brand. Paid tools cost euros — competition and backlink analysis €2.63 each, site audits €0.26 per page (effective Starter-pack rates); keyword research, AI visibility audits, status checks and location lookups are free. Requires a Kumpay AEO API key."
+description: "Use Kumpay AEO whenever a task needs live SEO or AI-search visibility data: keyword research with volume and CPC, SERP competition analysis for a domain, backlink profiles, full site audits, Deep Audit PDF reports, or checking whether AI answers (ChatGPT, Perplexity, Google AI Overviews) mention a brand. Paid tools cost euros — competition and backlink analysis €2.63 each, site audits €0.26 per page, Deep Audit €5.26 flat (effective Starter-pack rates); keyword research, AI visibility audits, status checks and location lookups are free. Requires a Kumpay AEO API key."
 ---
 
 # Kumpay AEO
 
 Kumpay AEO gives your agent live SEO data from a hosted MCP server at
-`https://mcp.kumpaytech.com/mcp`, through 7 metered tools. Hermes shows the
+`https://mcp.kumpaytech.com/mcp`, through 8 metered tools. Hermes shows the
 server as `kumpay-aeo`; tool names below are the server's own (Hermes may
 prefix them, e.g. `mcp__kumpay-aeo__keyword_research`).
 
@@ -18,6 +18,7 @@ prefix them, e.g. `mcp__kumpay-aeo__keyword_research`).
 | `backlink_analysis` | €2.63 | Backlink profile: summary + top referring domains |
 | `site_audit` | €0.26 / page | Crawl a site for SEO issues (default 20 pages, max 100) |
 | `ai_visibility_audit` | €0 | Whether AI answers mention a business, and who gets named instead |
+| `deep_audit` | €5.26 | Deep crawl + AI-judged report: score, prioritized actions, PDF link |
 | `get_analysis_status` | €0 | Poll an analysis started by another tool |
 
 ## When to reach for Kumpay AEO
@@ -26,6 +27,7 @@ prefix them, e.g. `mcp__kumpay-aeo__keyword_research`).
 - "Who ranks for this topic, and what keywords do they win?" — `competition_analysis`.
 - "Who links to this domain?" — `backlink_analysis`.
 - "Audit this site for SEO issues." — `site_audit`.
+- "Give me the deep report / PDF audit for this site." — `deep_audit`.
 - "Does ChatGPT / Perplexity / Google AI Overviews mention this brand?" —
   `ai_visibility_audit`.
 
@@ -86,8 +88,8 @@ ai_visibility_audit {"business_name": "Acme Bakery", "website_url": "https://acm
    `local` — local needs `location_code` (from `locations`) and
    `location_name`.
 3. **Paid tools: say the cost first.** Before calling `competition_analysis`
-   (€2.63), `backlink_analysis` (€2.63) or `site_audit`
-   (€0.26 per page requested), tell the user what it costs. Hermes asks
+   (€2.63), `backlink_analysis` (€2.63), `site_audit`
+   (€0.26 per page requested) or `deep_audit` (€5.26 flat), tell the user what it costs. Hermes asks
    the user to approve each call anyway, and refuses paid calls in
    unattended runs.
 
@@ -103,12 +105,16 @@ backlink_analysis {"target": "acme.com"}
 site_audit {"target": "https://acme.com", "page_limit": 20}
 ```
 
+```tool
+deep_audit {"target": "https://acme.com"}
+```
+
    Never raise `page_limit` above what the user agreed — each page is
    €0.26, and the maximum is 100.
 4. **Poll if an analysis is still running.** A paid analysis may return an
    `analysis_id` instead of results. Poll it with `get_analysis_status`
    (free) until it completes — `kind` is `competition`, `backlink`,
-   `site_audit` or `ai_visibility`.
+   `site_audit`, `ai_visibility` or `deep_audit`.
 
 ```tool
 get_analysis_status {"kind": "competition", "analysis_id": "<id from the analysis>"}

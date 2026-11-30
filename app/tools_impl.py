@@ -10,6 +10,7 @@ import contextvars
 import json
 
 from . import config, store
+from .kumpay_api import KumpayApiClient, KumpayApiError
 from .serpsling import SerpslingClient, SerpslingError
 
 buyer_ctx: contextvars.ContextVar[str] = contextvars.ContextVar(
@@ -23,6 +24,16 @@ def get_client() -> SerpslingClient:
     if _client is None:
         _client = SerpslingClient()
     return _client
+
+
+_kumpay_client: KumpayApiClient | None = None
+
+
+def get_kumpay_client() -> KumpayApiClient:
+    global _kumpay_client
+    if _kumpay_client is None:
+        _kumpay_client = KumpayApiClient()
+    return _kumpay_client
 
 
 # ---------------------------------------------------------------- summaries
@@ -127,6 +138,26 @@ def summarize_site_audit(data: dict) -> dict:
     })
 
 
+def summarize_deep_audit(data: dict) -> dict:
+    return {
+        "status": data.get("status"),
+        "id": data.get("id"),
+        "analysis_id": str(data.get("id")) if data.get("id") is not None else None,
+        "target": data.get("target"),
+        "score": data.get("score"),
+        "grade": data.get("grade"),
+        "categories": data.get("categories") or [],
+        "top_actions": _summarize_list(data.get("top_actions") or [], 10),
+        "n_actions": data.get("n_actions", 0),
+        "p1_count": data.get("p1_count", 0),
+        "n_pages": data.get("n_pages", 0),
+        "n_judged": data.get("n_judged", 0),
+        "n_judged_total": data.get("n_judged_total", 0),
+        "pdf_url": data.get("pdf_url"),
+        "error_message": data.get("error_message"),
+    }
+
+
 def summarize_ai_visibility(data: dict) -> dict:
     recs = _first_list(data, "recommendations", "actions")
     return _base(data, {
@@ -217,6 +248,7 @@ _COSTS = {
     "competition": 10,
     "backlink": 10,
     "ai_visibility": 0,
+    "deep_audit": config.DEEP_AUDIT_COST,
 }
 
 
@@ -291,11 +323,61 @@ def ai_visibility_audit(business_name: str, website_url: str,
             business_name, website_url, site_type, location))
 
 
+def _deep_audit_terminal_refund(buyer: str, data: dict) -> None:
+    if data.get("status") in ("error", "interrupted"):
+        store.refund_deep_audit_job(buyer, str(data.get("id")))
+
+
+def deep_audit(target: str) -> dict:
+    """Run a Deep Audit (local crawl + AI judge + PDF). Costs 20 credits.
+
+    The audit runs in the Kumpay AEO web app. This wrapper reserves the
+    MCP buyer's credits first, refunds if job creation fails, and refunds
+    once if the job later reaches a terminal error/interrupted state.
+    """
+    cost = _COSTS["deep_audit"]
+    buyer = buyer_ctx.get()
+    _reserve(buyer, cost)
+    try:
+        client = get_kumpay_client()
+        created = client.create_deep_audit(target, buyer)
+        audit_id = created.get("id")
+        if audit_id is None:
+            raise KumpayApiError(
+                f"Kumpay API returned no id: {json.dumps(created)[:300]}")
+    except Exception:
+        store.refund_credits(buyer, cost)
+        raise
+    store.record_deep_audit_job(buyer, str(audit_id), cost)
+    store.log_usage(buyer, "deep_audit", cost,
+                    detail=f"deep audit {audit_id} target {target}")
+    data = client.wait_deep_audit(str(audit_id), buyer)
+    _deep_audit_terminal_refund(buyer, data)
+    if data.get("status") not in ("complete", "error", "interrupted"):
+        return _pending("deep_audit", str(audit_id),
+                        data.get("status", "unknown"))
+    return summarize_deep_audit(data)
+
+
+def deep_audit_status(analysis_id: str) -> dict:
+    buyer = buyer_ctx.get()
+    data = get_kumpay_client().get_deep_audit_status(analysis_id, buyer)
+    store.log_usage(buyer, "get_analysis_status", 0,
+                    detail=f"deep_audit {analysis_id}")
+    _deep_audit_terminal_refund(buyer, data)
+    if data.get("status") not in ("complete", "error", "interrupted"):
+        return _pending("deep_audit", str(analysis_id),
+                        data.get("status", "unknown"))
+    return summarize_deep_audit(data)
+
+
 def get_analysis_status(kind: str, analysis_id: str) -> dict:
     """Poll a previously started analysis. Costs 0 credits.
 
-    kind: competition | backlink | site_audit | ai_visibility
+    kind: competition | backlink | site_audit | ai_visibility | deep_audit
     """
+    if kind == "deep_audit":
+        return deep_audit_status(analysis_id)
     if kind not in _GETTERS:
         raise ValueError(f"unknown kind '{kind}'")
     data = getattr(get_client(), _GETTERS[kind])(analysis_id)

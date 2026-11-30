@@ -120,6 +120,39 @@ class FakeSerpslingClient:
         return [{"code": 1, "name": "United States"}]
 
 
+class FakeKumpayClient:
+    """Stub Deep Audit backend: completes instantly unless told to fail."""
+
+    def __init__(self):
+        self.fail_next_create = False
+        self.terminal_status = "complete"
+        self.creates: list[tuple] = []
+
+    def create_deep_audit(self, target, buyer):
+        if self.fail_next_create:
+            self.fail_next_create = False
+            raise RuntimeError("simulated deep audit create failure")
+        self.creates.append((target, buyer))
+        return {"id": 77, "status": "running", "target": target}
+
+    def _payload(self, analysis_id, buyer):
+        return {
+            "id": int(analysis_id), "status": self.terminal_status,
+            "target": "example.com", "score": 89, "grade": "B",
+            "categories": [], "top_actions": [], "n_actions": 0,
+            "p1_count": 0, "n_pages": 30, "n_judged": 30,
+            "n_judged_total": 30,
+            "pdf_url": "https://whop.kumpaytech.com/api/mcp/deep-audit/77/pdf?token=test",
+            "error_message": "failed" if self.terminal_status == "error" else None,
+        }
+
+    def get_deep_audit_status(self, analysis_id, buyer):
+        return self._payload(analysis_id, buyer)
+
+    def wait_deep_audit(self, analysis_id, buyer, timeout=None):
+        return self._payload(analysis_id, buyer)
+
+
 class EnforcementE2ETest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -134,6 +167,10 @@ class EnforcementE2ETest(unittest.TestCase):
         cls._client_patch = mock.patch.object(
             tools_impl, "get_client", lambda: cls.fake)
         cls._client_patch.start()
+        cls.fake_kumpay = FakeKumpayClient()
+        cls._kumpay_patch = mock.patch.object(
+            tools_impl, "get_kumpay_client", lambda: cls.fake_kumpay)
+        cls._kumpay_patch.start()
 
         from app.server import app  # noqa: E402  (import after patches)
         import uvicorn  # noqa: E402
@@ -161,6 +198,7 @@ class EnforcementE2ETest(unittest.TestCase):
     def tearDownClass(cls):
         cls.uv_server.should_exit = True
         cls.thread.join(timeout=10)
+        cls._kumpay_patch.stop()
         cls._client_patch.stop()
         cls._token_patch.stop()
         cls._db_patch.stop()
@@ -170,6 +208,9 @@ class EnforcementE2ETest(unittest.TestCase):
         self.fake.fail_next_create = False
         self.fake.creates.clear()
         self.fake.site_audit_pages.clear()
+        self.fake_kumpay.fail_next_create = False
+        self.fake_kumpay.terminal_status = "complete"
+        self.fake_kumpay.creates.clear()
 
     # ------------------------------------------------------------ helpers
     def _new_buyer(self, credits=0):
@@ -354,6 +395,48 @@ class EnforcementE2ETest(unittest.TestCase):
                       "balance is 5", self._text(result))
         self.assertEqual(store.get_balance(name), 5)
         self.assertEqual(self.fake.site_audit_pages, [])
+
+    def test_deep_audit_costs_20_and_returns_pdf_url(self):
+        name, key = self._new_buyer(credits=20)
+        result = self._mcp_call(key, "deep_audit",
+                                {"target": "example.com"})
+        self.assertFalse(result.is_error)
+        self.assertIn("pdf_url", self._text(result))
+        self.assertEqual(store.get_balance(name), 0)
+        usage = store.usage_summary(name)
+        self.assertEqual(usage[0]["tool"], "deep_audit")
+        self.assertEqual(usage[0]["credits"], 20)
+
+    def test_deep_audit_insufficient_balance(self):
+        name, key = self._new_buyer(credits=19)
+        result = self._mcp_call(key, "deep_audit",
+                                {"target": "example.com"})
+        self.assertTrue(result.is_error)
+        self.assertIn("insufficient credits: this call costs 20, "
+                      "balance is 19", self._text(result))
+        self.assertEqual(store.get_balance(name), 19)
+        self.assertEqual(self.fake_kumpay.creates, [])
+
+    def test_deep_audit_refund_on_create_failure(self):
+        name, key = self._new_buyer(credits=20)
+        self.fake_kumpay.fail_next_create = True
+        result = self._mcp_call(key, "deep_audit",
+                                {"target": "example.com"})
+        self.assertTrue(result.is_error)
+        self.assertEqual(store.get_balance(name), 20)
+
+    def test_deep_audit_terminal_error_refunds_once(self):
+        name, key = self._new_buyer(credits=20)
+        self.fake_kumpay.terminal_status = "error"
+        result = self._mcp_call(key, "deep_audit",
+                                {"target": "example.com"})
+        self.assertFalse(result.is_error)
+        self.assertEqual(store.get_balance(name), 20)
+        status = self._mcp_call(key, "get_analysis_status",
+                                {"kind": "deep_audit",
+                                 "analysis_id": "77"})
+        self.assertFalse(status.is_error)
+        self.assertEqual(store.get_balance(name), 20)
 
     def test_site_audit_refund_on_provider_failure(self):
         name, key = self._new_buyer(credits=20)

@@ -27,8 +27,8 @@ mcp = MCPServer(
     name="kumpay-aeo-mcp",
     instructions=(
         "SEO data tools for AI agents (competition, keywords, "
-        "backlinks, site audit, AI visibility). Each tool states its "
-        "credit cost up front; usage is metered per buyer key."
+        "backlinks, site audit, AI visibility, Deep Audit). Each tool "
+        "states its credit cost up front; usage is metered per buyer key."
     ),
 )
 
@@ -88,8 +88,18 @@ def ai_visibility_audit(business_name: str, website_url: str,
                                           location_name)
 
 
+@mcp.tool(description="Run a Deep Audit: local crawl, AI-judged page "
+          "quality, score, prioritized actions, and a PDF report link. "
+          "COST: 20 credits flat. If still running, returns an "
+          "analysis_id to poll with get_analysis_status kind='deep_audit'.")
+@_require_buyer
+def deep_audit(target: str) -> dict:
+    return tools_impl.deep_audit(target)
+
+
 @mcp.tool(description="Poll a previously started analysis. COST: 0 credits. "
-          "kind: competition | backlink | site_audit | ai_visibility.")
+          "kind: competition | backlink | site_audit | ai_visibility | "
+          "deep_audit.")
 @_require_buyer
 def get_analysis_status(kind: str, analysis_id: str) -> dict:
     return tools_impl.get_analysis_status(kind, analysis_id)

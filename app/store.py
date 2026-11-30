@@ -44,6 +44,14 @@ CREATE TABLE IF NOT EXISTS usage (
     detail TEXT,
     created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS deep_audit_jobs (
+    analysis_id TEXT NOT NULL,
+    buyer_name TEXT NOT NULL,
+    credits INTEGER NOT NULL,
+    refunded INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (analysis_id, buyer_name)
+);
 """
 
 
@@ -192,6 +200,49 @@ def refund_credits(name: str, cost: int) -> None:
             "UPDATE buyers SET credits = credits + ? WHERE name = ?",
             (cost, name))
         conn.commit()
+    finally:
+        conn.close()
+
+
+def record_deep_audit_job(buyer: str, analysis_id: str, credits: int) -> None:
+    """Remember a charged Deep Audit job so a later terminal failure can
+    refund exactly once (status polls may repeat)."""
+    conn = _db()
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO deep_audit_jobs"
+            " (analysis_id, buyer_name, credits, refunded, created_at)"
+            " VALUES (?, ?, ?, 0, ?)",
+            (str(analysis_id), buyer, credits, int(time.time())))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def refund_deep_audit_job(buyer: str, analysis_id: str) -> bool:
+    """Refund a Deep Audit reservation once. Returns True only when this
+    call performed the refund."""
+    conn = _db()
+    try:
+        row = conn.execute(
+            "SELECT credits, refunded FROM deep_audit_jobs"
+            " WHERE analysis_id = ? AND buyer_name = ?",
+            (str(analysis_id), buyer)).fetchone()
+        if not row or row[1]:
+            return False
+        credits = row[0]
+        cur = conn.execute(
+            "UPDATE deep_audit_jobs SET refunded = 1"
+            " WHERE analysis_id = ? AND buyer_name = ? AND refunded = 0",
+            (str(analysis_id), buyer))
+        if cur.rowcount != 1:
+            conn.rollback()
+            return False
+        conn.execute(
+            "UPDATE buyers SET credits = credits + ? WHERE name = ?",
+            (credits, buyer))
+        conn.commit()
+        return True
     finally:
         conn.close()
 

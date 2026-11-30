@@ -5,7 +5,7 @@
         "name": "Kumpay Tech",
         "url": "https://kumpaytech.com"
     },
-    "description": "Give your AI agent live SEO superpowers: SERP competition analysis, keyword research, backlink profiles, full site audits, and AI-search visibility scoring — via 7 metered MCP tools.",
+    "description": "Give your AI agent live SEO superpowers: SERP competition analysis, keyword research, backlink profiles, full site audits, AI-search visibility scoring, and Deep Audit reports — via 8 metered MCP tools.",
     "extensions": {
         "com.nousresearch.hermes": {
             "servers": {
@@ -15,6 +15,7 @@
                         "ai_visibility_audit": 0,
                         "backlink_analysis": 2.63,
                         "competition_analysis": 2.63,
+                        "deep_audit": 5.26,
                         "get_analysis_status": 0,
                         "keyword_research": 0,
                         "locations": 0,
@@ -46,5 +47,5 @@
     ],
     "name": "kumpay-aeo",
     "repository": "https://github.com/kumpayinteractive-sudo/kumpay-aeo-mcp",
-    "version": "1.0.0"
+    "version": "1.1.0"
 }

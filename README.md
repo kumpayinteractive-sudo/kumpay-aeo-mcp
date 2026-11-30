@@ -3,8 +3,9 @@
 [![mcptry](https://mcptry.com/badge/io.github.kumpayinteractive-sudo/kumpay-aeo-mcp)](https://mcptry.com/servers/io.github.kumpayinteractive-sudo/kumpay-aeo-mcp) [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/kumpayinteractive-sudo/kumpay-aeo-mcp)
 
 Remote MCP server that gives AI agents live SEO data: SERP competition
-analysis, keyword research, backlink profiles, full site audits, and
-AI-search visibility scoring — via 7 metered MCP tools.
+analysis, keyword research, backlink profiles, full site audits,
+AI-search visibility scoring, and Deep Audit reports — via 8 metered
+MCP tools.
 
 By [Kumpay Tech](https://kumpaytech.com) — the team behind
 [Kumpay AEO](https://kumpaytech.com), the AI visibility audit tool.
@@ -23,7 +24,7 @@ By [Kumpay Tech](https://kumpaytech.com) — the team behind
 git clone https://github.com/kumpayinteractive-sudo/kumpay-aeo-mcp
 cd kumpay-aeo-mcp
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env   # fill in SERPSLING_AUTH_KEY, ADMIN_TOKEN, KEY_PEPPER
+cp .env.example .env   # fill in SERPSLING_AUTH_KEY, MCP_SERVICE_TOKEN, ADMIN_TOKEN, KEY_PEPPER
 
 # create a buyer key
 .venv/bin/python -m app.store create-key --name "test-buyer"
@@ -44,11 +45,13 @@ Connect an MCP client to `http://localhost:8080/mcp` with header
 | `backlink_analysis` | 10 credits flat |
 | `site_audit` | 1 credit / page (default 20, max 100) |
 | `ai_visibility_audit` | 0 credits |
+| `deep_audit` | 20 credits flat |
 | `get_analysis_status` | free |
 | `locations` | free |
 
-Costs are the values measured live against the upstream provider
-on 2026-10-12.
+Serpsling-backed costs are the values measured live against the upstream
+provider on 2026-10-12. Deep Audit runs in the Kumpay AEO web app and
+returns a summary plus a signed PDF download link.
 
 ## Kumpay AEO web app
 
@@ -88,8 +91,10 @@ python -m app.store usage --name "acme"
 ## Deploy (Coolify)
 
 Separate service from the Whop app. Uses the included `Dockerfile`
-(port 8080). Required env: `SERPSLING_AUTH_KEY`, `ADMIN_TOKEN`,
-`KEY_PEPPER`. Needs a real domain + HTTPS before pointing buyers at it.
+(port 8080). Required env: `SERPSLING_AUTH_KEY`, `MCP_SERVICE_TOKEN`,
+`ADMIN_TOKEN`, `KEY_PEPPER`. Set the same `MCP_SERVICE_TOKEN` in the
+Kumpay AEO web app so Deep Audit calls are accepted. Needs a real
+domain + HTTPS before pointing buyers at it.
 Persist `/app/data` (SQLite) with a volume.
 
 ## Hermes Agent plugin
@@ -115,7 +120,7 @@ Buy a credit pack at https://whop.kumpaytech.com — Starter is $29 for
 100 credits, one-time, credits never expire. Then email
 kumpaytech@gmail.com with your purchase receipt to get your API key
 (keys are issued manually). Paid tools: competition and backlink analysis
-€2.63 each, site audits €0.26 per page (effective prices at the Starter
+€2.63 each, site audits €0.26 per page, Deep Audit €5.26 flat (effective prices at the Starter
 rate; larger packs cost less per call). Keyword research, AI visibility
 audits, status checks and location lookups are free. The plugin declares
 a €26.35 spend limit per chat, and Hermes asks before each call.
