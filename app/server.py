@@ -15,7 +15,7 @@ import functools
 import hmac
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -125,6 +125,17 @@ class BuyerAuthMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+class NoIndexMiddleware(BaseHTTPMiddleware):
+    """This host is an API endpoint, not a website. Search Console was
+    crawling it and logging 404/401 noise, so every response carries
+    X-Robots-Tag: noindex, nofollow and /robots.txt disallows all."""
+
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return response
+
+
 _mcp_app = mcp.streamable_http_app(
     streamable_http_path="/",
     transport_security=TransportSecuritySettings(
@@ -143,7 +154,19 @@ async def _lifespan(app: FastAPI):
 
 app = FastAPI(title="Kumpay AEO MCP", lifespan=_lifespan)
 app.add_middleware(BuyerAuthMiddleware)
+app.add_middleware(NoIndexMiddleware)
 app.mount("/mcp", _mcp_app)
+
+
+@app.get("/")
+def root():
+    return {"service": "kumpay-aeo-mcp", "status": "ok",
+            "mcp_endpoint": "/mcp"}
+
+
+@app.get("/robots.txt")
+def robots_txt():
+    return PlainTextResponse("User-agent: *\nDisallow: /\n")
 
 
 @app.get("/health")
