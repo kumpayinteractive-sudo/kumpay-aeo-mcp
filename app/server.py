@@ -42,7 +42,7 @@ def _require_buyer(fn):
     return wrapper
 
 
-@mcp.tool(description="Keyword research for seed keywords. COST: 0 credits. "
+@mcp.tool(description="Keyword research for seed keywords. COST: 10 credits flat. "
           "location is an integer code from locations; language "
           "is a code like 'en'. Waits for completion and returns top keywords.")
 @_require_buyer
@@ -98,8 +98,8 @@ def deep_audit(target: str) -> dict:
 
 
 @mcp.tool(description="Poll a previously started analysis. COST: 0 credits. "
-          "kind: competition | backlink | site_audit | ai_visibility | "
-          "deep_audit.")
+          "kind: keyword_research | competition | backlink | site_audit | "
+          "ai_visibility | deep_audit.")
 @_require_buyer
 def get_analysis_status(kind: str, analysis_id: str) -> dict:
     return tools_impl.get_analysis_status(kind, analysis_id)

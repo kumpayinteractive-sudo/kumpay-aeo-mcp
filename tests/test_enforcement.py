@@ -104,6 +104,9 @@ class FakeSerpslingClient:
                 "search_volume": 50, "cpc": 1.0, "competition": 0.5}}},
         }])
 
+    def get_keyword_research(self, kr_id):
+        return self.wait_keyword_research(kr_id)
+
     def create_ai_visibility_audit(self, business_name, website_url,
                                    site_type, location=None):
         self._maybe_fail()
@@ -344,12 +347,27 @@ class EnforcementE2ETest(unittest.TestCase):
         self.assertFalse(result.is_error)
         self.assertEqual(store.get_balance(name), 15)
 
-    def test_free_tool_ignores_zero_balance(self):
-        name, key = self._new_buyer(credits=0)
+    def test_keyword_research_costs_10(self):
+        name, key = self._new_buyer(credits=10)
         result = self._mcp_call(key, "keyword_research", {
             "seed_keywords": ["kw"], "location": 1, "language": "en"})
         self.assertFalse(result.is_error)
         self.assertEqual(store.get_balance(name), 0)
+        usage = store.usage_summary(name)
+        self.assertEqual(len(usage), 1)
+        self.assertEqual(usage[0]["tool"], "keyword_research")
+        self.assertEqual(usage[0]["credits"], 10)
+
+    def test_keyword_research_insufficient_at_zero_balance(self):
+        name, key = self._new_buyer(credits=0)
+        result = self._mcp_call(key, "keyword_research", {
+            "seed_keywords": ["kw"], "location": 1, "language": "en"})
+        self.assertTrue(result.is_error)
+        self.assertIn("insufficient credits: this call costs 10, "
+                      "balance is 0", self._text(result))
+        self.assertEqual(store.get_balance(name), 0)
+        self.assertEqual(store.usage_summary(name), [])
+        self.assertEqual(self.fake.creates, [])  # provider never called
 
     def test_free_status_and_locations_unaffected(self):
         _, key = self._new_buyer(credits=0)

@@ -40,7 +40,7 @@ Connect an MCP client to `http://localhost:8080/mcp` with header
 
 | Tool | Cost |
 |---|---|
-| `keyword_research` | 0 credits |
+| `keyword_research` | 10 credits flat |
 | `competition_analysis` | 10 credits flat |
 | `backlink_analysis` | 10 credits flat |
 | `site_audit` | 1 credit / page (default 20, max 100) |
@@ -50,7 +50,9 @@ Connect an MCP client to `http://localhost:8080/mcp` with header
 | `locations` | free |
 
 Serpsling-backed costs are the values measured live against the upstream
-provider on 2026-10-12. Deep Audit runs in the Kumpay AEO web app and
+provider on 2026-10-12, except `keyword_research`, re-measured at 10
+credits on 2026-12-10 (was 0; multi-seed cost flat-vs-per-seed still
+unmeasured). Deep Audit runs in the Kumpay AEO web app and
 returns a summary plus a signed PDF download link.
 
 ## Kumpay AEO web app

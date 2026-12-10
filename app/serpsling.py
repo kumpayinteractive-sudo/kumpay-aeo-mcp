@@ -67,7 +67,7 @@ class SerpslingClient:
     def get_credits(self) -> dict:
         return self._request("GET", "/private/credits")
 
-    # ---- keyword research (0 credits, verified) ----
+    # ---- keyword research (10 credits per create, re-measured 2026-12-10; was 0) ----
     def create_keyword_research(self, seed_keywords: list[str], location: int,
                                 language: str) -> dict:
         return self._request("POST", "/private/keyword_research/custom", json={

@@ -168,6 +168,7 @@ def summarize_ai_visibility(data: dict) -> dict:
 
 
 _SUMMARIZERS = {
+    "keyword_research": summarize_keyword_research,
     "competition": summarize_competition,
     "backlink": summarize_backlink,
     "site_audit": summarize_site_audit,
@@ -175,6 +176,7 @@ _SUMMARIZERS = {
 }
 
 _GETTERS = {
+    "keyword_research": "get_keyword_research",
     "competition": "get_competition_analysis",
     "backlink": "get_backlink_analysis",
     "site_audit": "get_site_audit",
@@ -190,6 +192,7 @@ def _pending(kind: str, id_: str, status: str) -> dict:
 
 def _waiter_for(client, kind: str):
     names = {
+        "keyword_research": "wait_keyword_research",
         "competition": "wait_competition_analysis",
         "backlink": "wait_backlink_analysis",
         "site_audit": "wait_site_audit",
@@ -242,9 +245,12 @@ def _create_and_wait(kind: str, create_fn, timeout: int | None = None) -> dict:
 
 
 # ------------------------------------------------------------------- costs
-# Measured live 2026-10-12. site_audit is metered per requested page below.
+# Measured live 2026-10-12, re-measured 2026-12-10: keyword_research was 0
+# then, now costs 10 per create (balance-bracketed, twice; poll-only
+# resume costs 0). Multi-seed cost (flat 10 vs per-seed) still unmeasured.
+# site_audit is metered per requested page below.
 _COSTS = {
-    "keyword_research": 0,
+    "keyword_research": 10,
     "competition": 10,
     "backlink": 10,
     "ai_visibility": 0,
@@ -255,17 +261,11 @@ _COSTS = {
 # ------------------------------------------------------------------- tools
 def keyword_research(seed_keywords: list[str], location: int,
                      language: str) -> dict:
-    """Run keyword research for seed keywords. Costs 0 Serpsling credits."""
-    client = get_client()
-    created = client.create_keyword_research(seed_keywords, location, language)
-    kr_id = created.get("_id") or created.get("id")
-    store.log_usage(buyer_ctx.get(), "keyword_research", 0,
-                    detail=f"kr {kr_id}")
-    data = client.wait_keyword_research(kr_id)
-    if data.get("status") != "complete":
-        return _pending("keyword_research", kr_id, data.get("status",
-                                                             "unknown"))
-    return summarize_keyword_research(data)
+    """Run keyword research for seed keywords. Costs 10 Serpsling credits."""
+    return _create_and_wait(
+        "keyword_research",
+        lambda: get_client().create_keyword_research(
+            seed_keywords, location, language))
 
 
 def competition_analysis(target: str, location: int, language: str,
@@ -374,7 +374,8 @@ def deep_audit_status(analysis_id: str) -> dict:
 def get_analysis_status(kind: str, analysis_id: str) -> dict:
     """Poll a previously started analysis. Costs 0 credits.
 
-    kind: competition | backlink | site_audit | ai_visibility | deep_audit
+    kind: keyword_research | competition | backlink | site_audit |
+    ai_visibility | deep_audit
     """
     if kind == "deep_audit":
         return deep_audit_status(analysis_id)
