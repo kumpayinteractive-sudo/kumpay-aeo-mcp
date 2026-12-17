@@ -125,14 +125,20 @@ class BuyerAuthMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-class NoIndexMiddleware(BaseHTTPMiddleware):
-    """This host is an API endpoint, not a website. Search Console was
-    crawling it and logging 404/401 noise, so every response carries
-    X-Robots-Tag: noindex, nofollow and /robots.txt disallows all."""
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """API host, not a website: noindex plus security headers on every
+    response (HSTS, nosniff, no-referrer, frame deny, permissions)."""
 
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Permissions-Policy"] = (
+            "camera=(), microphone=(), geolocation=()")
         return response
 
 
@@ -154,7 +160,7 @@ async def _lifespan(app: FastAPI):
 
 app = FastAPI(title="Kumpay AEO MCP", lifespan=_lifespan)
 app.add_middleware(BuyerAuthMiddleware)
-app.add_middleware(NoIndexMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 app.mount("/mcp", _mcp_app)
 
 
@@ -174,28 +180,23 @@ def health():
     return {"ok": True, "service": "kumpay-aeo-mcp"}
 
 
-def _admin_ok(request: Request) -> bool:
-    return bool(config.ADMIN_TOKEN) and hmac.compare_digest(
-        request.query_params.get("token") or "", config.ADMIN_TOKEN)
-
-
 def _admin_header_ok(request: Request) -> bool:
-    """Header-only admin guard for NEW endpoints. Query tokens are not
-    accepted here (they leak into logs and referrers)."""
+    """Header-only admin guard for ALL admin endpoints. Query tokens are
+    not accepted (they leak into logs, history and referrers)."""
     return bool(config.ADMIN_TOKEN) and hmac.compare_digest(
         request.headers.get("x-admin-token") or "", config.ADMIN_TOKEN)
 
 
 @app.get("/admin/usage")
 def admin_usage(request: Request, buyer: str | None = None):
-    if not _admin_ok(request):
+    if not _admin_header_ok(request):
         return JSONResponse({"error": "forbidden"}, status_code=403)
     return {"usage": store.usage_summary(buyer)}
 
 
 @app.get("/admin/buyers")
 def admin_buyers(request: Request):
-    if not _admin_ok(request):
+    if not _admin_header_ok(request):
         return JSONResponse({"error": "forbidden"}, status_code=403)
     return {"buyers": store.list_keys()}
 

@@ -87,8 +87,8 @@ python -m app.store usage --name "acme"
 ## Admin
 
 - `GET /health` → `{"ok": true}`
-- `GET /admin/usage?token=...` → credit usage per buyer/tool
-- `GET /admin/buyers?token=...` → buyer list
+- `GET /admin/usage (header X-Admin-Token)` → credit usage per buyer/tool
+- `GET /admin/buyers (header X-Admin-Token)` → buyer list
 
 ## Deploy (Coolify)
 

@@ -306,15 +306,17 @@ class EnforcementE2ETest(unittest.TestCase):
             self.assertEqual(ok.json()["credits"], 30)
         self.assertEqual(store.get_balance(name), 30)
 
-    def test_old_query_token_admin_endpoints_still_work(self):
+    def test_admin_endpoints_header_only_query_token_rejected(self):
         self._new_buyer(credits=3)
         with self._http() as http:
-            resp = http.get("/admin/buyers", params={"token": ADMIN_TOKEN})
+            resp = http.get("/admin/buyers", headers={"X-Admin-Token": ADMIN_TOKEN})
             self.assertEqual(resp.status_code, 200)
             self.assertTrue(any(b["credits"] == 3
                                 for b in resp.json()["buyers"]))
-            usage = http.get("/admin/usage", params={"token": ADMIN_TOKEN})
+            usage = http.get("/admin/usage", headers={"X-Admin-Token": ADMIN_TOKEN})
             self.assertEqual(usage.status_code, 200)
+            denied = http.get("/admin/usage", params={"token": ADMIN_TOKEN})
+            self.assertEqual(denied.status_code, 403)
 
     # ------------------------------------------------------------ enforcement
     def test_paid_tool_insufficient_balance(self):
